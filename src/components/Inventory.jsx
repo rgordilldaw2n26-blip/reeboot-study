@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { INITIAL_DEVICES, TIPUS_EQUIP, ESTATS_DISPONIBLES } from '../data/devices';
 import FitxaDeVida from './FitxaDeVida';
+import provesData from '../data/proves.json';
 
 const LOCAL_STORAGE_KEY = 'reeboot_inventory_devices';
 
@@ -106,6 +107,17 @@ export default function Inventory() {
     if (!selectedDeviceId) return null;
     return devices.find((d) => d.id === selectedDeviceId) || null;
   }, [devices, selectedDeviceId]);
+
+  // Proves d'equips que no són a l'inventari
+  const provesSenseEquip = useMemo(() => {
+    const idsInventari = new Set(
+      devices.map((d) => String(d.id || d.deviceId || '').trim().toLowerCase())
+    );
+    return (provesData || []).filter((p) => {
+      const pId = String(p.deviceId || '').trim().toLowerCase();
+      return !idsInventari.has(pId);
+    });
+  }, [devices]);
 
   // Formulari de registre
   const [nouTipus, setNouTipus] = useState('');
@@ -854,6 +866,103 @@ export default function Inventory() {
             )}
           </div>
 
+          {/* PROVES D'EQUIPS QUE NO SÓN A L'INVENTARI */}
+          {provesSenseEquip.length > 0 && (
+            <div className="px-gutter-sm pb-space-md" id="proves-fora-inventari">
+              <div className="bg-surface-raised rounded-xl p-space-sm sm:p-space-md flex flex-col gap-space-sm border border-border-hairline shadow-sm">
+                <div className="flex items-center justify-between border-b border-border-hairline pb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-secondary text-[20px]">
+                      pending_actions
+                    </span>
+                    <h2
+                      className="font-headline-sm text-headline-sm text-text-primary text-base"
+                      aria-label="Proves d'equips que no són a l'inventari"
+                    >
+                      Proves d’equips que no són a l’inventari
+                    </h2>
+                  </div>
+                  <span className="font-mono-data-sm text-xs text-text-muted">
+                    {provesSenseEquip.length === 1
+                      ? '1 prova trobada'
+                      : `${provesSenseEquip.length} proves trobades`}
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-3">
+                  {provesSenseEquip.map((t, index) => {
+                    const testApte = t.result === 'Apte';
+                    const resultBadgeClass = testApte
+                      ? 'bg-primary-container/15 text-primary-container border-primary-container/40'
+                      : 'bg-error-container/20 text-error border-error/40';
+
+                    return (
+                      <div
+                        key={t.test ?? index}
+                        data-test-id={t.test}
+                        data-device-id={t.deviceId}
+                        className="bg-surface-base/80 rounded-xl p-3 flex flex-col gap-2.5 border border-border-hairline"
+                      >
+                        <div className="flex items-center justify-between flex-wrap gap-2 border-b border-border-hairline/60 pb-2">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded font-mono-data-lg text-xs font-bold bg-surface-overlay text-text-primary border border-border-hairline">
+                              {t.deviceId}
+                            </span>
+                            <span className="font-headline-sm text-sm text-text-primary font-bold">
+                              Número de prova: {t.test}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono-data-sm text-xs text-text-muted">
+                              Banc: {t.bench || 'REBOOT'}
+                            </span>
+                            <span
+                              className={`border px-2.5 py-0.5 rounded-full font-label-caps text-label-caps text-xs font-bold ${resultBadgeClass}`}
+                            >
+                              Resultat: {t.result}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                          <div className="flex items-center gap-1.5 font-mono-data-sm text-text-muted">
+                            <span className="material-symbols-outlined text-[15px] text-secondary">
+                              device_thermostat
+                            </span>
+                            <span>Temperatura màxima:</span>
+                            <span className="text-text-primary font-bold">{t.maxTempC} °C</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 font-mono-data-sm text-text-muted">
+                            <span className="material-symbols-outlined text-[15px] text-primary-container">
+                              battery_charging_full
+                            </span>
+                            <span>Bateria:</span>
+                            <span className="text-text-primary font-bold">{t.batteryPct}%</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 text-xs">
+                          <span className="font-label-caps text-[10px] text-text-muted uppercase">
+                            Motius:
+                          </span>
+                          {t.reasons && t.reasons.length > 0 ? (
+                            <span className="text-error font-mono-data-sm">
+                              {t.reasons.join(', ')}
+                            </span>
+                          ) : (
+                            <span className="text-text-dim italic font-body-md">
+                              Cap
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* ACCÉS RÀPID AL SISTEMA (HUB) */}
           <div className="px-gutter-sm pb-space-md">
             <div className="bg-surface-raised rounded-xl p-space-md flex flex-col gap-space-sm shadow-md border border-border-hairline">
@@ -947,11 +1056,8 @@ export default function Inventory() {
               </div>
               <div className="flex flex-col min-w-0">
                 <div className="flex items-baseline gap-2">
-                  <span className="font-headline-lg text-headline-lg text-primary-container leading-none font-bold">
-                    3.360 kg
-                  </span>
-                  <span className="font-label-caps text-label-caps text-on-surface-variant">
-                    CO₂e EVITATS
+                  <span className="font-headline-lg text-headline-lg text-primary-container leading-tight font-bold">
+                    CO₂e evitat: pendent de mesurar
                   </span>
                 </div>
                 <p className="font-body-md text-body-md text-text-muted text-xs mt-1">
