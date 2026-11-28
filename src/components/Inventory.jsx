@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { INITIAL_DEVICES, TIPUS_EQUIP, ESTATS_DISPONIBLES } from '../data/devices';
+import FitxaDeVida from './FitxaDeVida';
 
 const LOCAL_STORAGE_KEY = 'reeboot_inventory_devices';
 
@@ -98,6 +99,13 @@ export default function Inventory() {
   const [cerca, setCerca] = useState('');
   const [vistaTaula, setVistaTaula] = useState(false); // Toggle Targetes / Taula
   const [mostrarFormulari, setMostrarFormulari] = useState(false);
+  const [selectedDeviceId, setSelectedDeviceId] = useState(null);
+
+  // Equip seleccionat per a la Fitxa de Vida
+  const selectedDevice = useMemo(() => {
+    if (!selectedDeviceId) return null;
+    return devices.find((d) => d.id === selectedDeviceId) || null;
+  }, [devices, selectedDeviceId]);
 
   // Formulari de registre
   const [nouTipus, setNouTipus] = useState('');
@@ -221,7 +229,7 @@ export default function Inventory() {
                     lineHeight: '14px',
                   }}
                 >
-                  Inventari
+                  {selectedDevice ? 'Fitxa de vida' : 'Inventari'}
                 </span>
               </div>
             </div>
@@ -272,7 +280,16 @@ export default function Inventory() {
 
       {/* CONTINGUT PRINCIPAL */}
       <main className="flex flex-col relative w-full pt-16 pb-28 bg-surface min-h-screen max-w-4xl mx-auto">
-        <div className="flex flex-col w-full">
+        {selectedDevice ? (
+          <FitxaDeVida
+            device={selectedDevice}
+            devices={devices}
+            onSelectDevice={(id) => setSelectedDeviceId(id)}
+            onTornar={() => setSelectedDeviceId(null)}
+            onApplyResult={(nouEstat) => handleCanviEstat(selectedDevice.id, nouEstat)}
+          />
+        ) : (
+          <div className="flex flex-col w-full">
           {/* SECCIÓ TELEMETRIA I CONTADORS */}
           <div className="px-gutter-sm pt-space-md pb-space-sm flex flex-col gap-space-sm">
             <div className="flex items-center justify-between">
@@ -607,11 +624,12 @@ export default function Inventory() {
                         <th className="p-3 font-label-caps text-label-caps text-text-muted">IDENTIFICADOR</th>
                         <th className="p-3 font-label-caps text-label-caps text-text-muted">TIPUS</th>
                         <th className="p-3 font-label-caps text-label-caps text-text-muted">ESTAT (CANVIAR)</th>
+                        <th className="p-3 font-label-caps text-label-caps text-text-muted text-right">ACCIONS</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-hairline">
                       {equipsFiltrats.map((equip) => (
-                        <tr key={equip.id} className="hover:bg-surface-overlay/30 transition-colors">
+                        <tr key={equip.id} data-id={equip.id} className="hover:bg-surface-overlay/30 transition-colors">
                           <td className="p-3 font-mono-data-lg text-mono-data-lg text-text-primary font-bold">
                             <span className="flex items-center gap-1.5">
                               {equip.id}
@@ -653,6 +671,16 @@ export default function Inventory() {
                                 </option>
                               ))}
                             </select>
+                          </td>
+                          <td className="p-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedDeviceId(equip.id)}
+                              className="font-headline-sm text-xs bg-primary-container text-on-primary-container font-bold px-3 py-1.5 rounded-lg hover:brightness-105 active:scale-95 transition-all inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <span className="material-symbols-outlined text-[16px]">read_more</span>
+                              <span>Fitxa de vida</span>
+                            </button>
                           </td>
                         </tr>
                       ))}
@@ -796,22 +824,13 @@ export default function Inventory() {
                       <div className="flex items-center gap-space-xs pt-1">
                         <button
                           type="button"
-                          className={`flex-1 min-h-[42px] font-headline-sm text-headline-sm text-sm rounded-lg flex items-center justify-center gap-1 px-3 active:scale-[0.98] transition-transform ${
-                            isApte
-                              ? 'bg-primary-container text-on-primary-container font-bold'
-                              : 'bg-surface-overlay text-text-primary hover:text-primary-container'
-                          }`}
+                          onClick={() => setSelectedDeviceId(equip.id)}
+                          className="flex-1 min-h-[42px] font-headline-sm text-headline-sm text-sm rounded-lg flex items-center justify-center gap-1.5 px-3 active:scale-[0.98] transition-transform bg-primary-container text-on-primary-container font-bold hover:brightness-105 cursor-pointer"
                         >
                           <span className="material-symbols-outlined text-[18px]">
-                            {isApte ? 'read_more' : isEnProva ? 'network_check' : 'build'}
+                            read_more
                           </span>
-                          <span>
-                            {isApte
-                              ? 'Veure Fitxa de Vida'
-                              : isEnProva
-                              ? 'Dades de Prova'
-                              : 'Inspeccionar Fallada'}
-                          </span>
+                          <span>Fitxa de vida</span>
                         </button>
                         <button
                           aria-label="Passaport Públic QR"
@@ -871,7 +890,10 @@ export default function Inventory() {
                   </span>
                 </button>
 
-                <div className="w-full bg-surface-overlay hover:bg-surface-container rounded-lg p-3 flex items-center justify-between transition-colors cursor-pointer">
+                <div
+                  onClick={() => devices.length > 0 && setSelectedDeviceId(devices[0].id)}
+                  className="w-full bg-surface-overlay hover:bg-surface-container rounded-lg p-3 flex items-center justify-between transition-colors cursor-pointer"
+                >
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-lg bg-primary-container/10 text-primary-container flex items-center justify-center">
                       <span className="material-symbols-outlined text-[18px]">memory</span>
@@ -939,6 +961,7 @@ export default function Inventory() {
             </div>
           </div>
         </div>
+        )}
       </main>
 
       {/* BARRA DE NAVEGACIÓ INFERIOR FIXA */}
@@ -949,14 +972,24 @@ export default function Inventory() {
         <div className="flex justify-around items-center h-16 px-space-xs max-w-4xl mx-auto">
           <button
             type="button"
-            className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full min-h-[44px] transition-colors text-primary-container cursor-pointer"
+            onClick={() => setSelectedDeviceId(null)}
+            className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full min-h-[44px] transition-colors cursor-pointer ${
+              !selectedDevice ? 'text-primary-container' : 'text-text-muted hover:text-on-surface'
+            }`}
           >
             <span className="material-symbols-outlined text-[22px]">inventory_2</span>
             <span className="font-label-caps text-label-caps">INVENTARI</span>
           </button>
           <button
             type="button"
-            className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full min-h-[44px] text-text-muted transition-colors hover:text-on-surface cursor-pointer"
+            onClick={() => {
+              if (devices.length > 0) {
+                setSelectedDeviceId((prev) => prev || devices[0].id);
+              }
+            }}
+            className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full min-h-[44px] transition-colors cursor-pointer ${
+              selectedDevice ? 'text-primary-container' : 'text-text-muted hover:text-on-surface'
+            }`}
           >
             <span className="material-symbols-outlined text-[22px]">memory</span>
             <span className="font-label-caps text-label-caps">FITXA</span>
