@@ -9,6 +9,43 @@ export const AI_DESTINATIONS = [
 export const FALLBACK_DESTINATION = 'Cal revisar-ho';
 export const AI_REQUEST_TIMEOUT_MS = 90_000;
 export const AI_ENDPOINT = '/ia/chat/completions';
+export const AI_LOG_STORAGE_KEY = 'reboot-ai-log';
+
+export function getDestinationBadgeClass(destination) {
+  switch (destination) {
+    case 'Reutilitzar':
+      return 'bg-primary-container/15 text-primary-container border-primary-container/40';
+    case 'Reparar':
+      return 'bg-secondary/15 text-secondary border-secondary/40';
+    case 'Aprofitar peces':
+      return 'bg-secondary-container/30 text-secondary-fixed border-secondary-container/60';
+    case 'Reciclar':
+      return 'bg-error-container/20 text-error border-error/40';
+    case 'Cal revisar-ho':
+    default:
+      return 'bg-surface-overlay text-on-surface-variant border-border-active';
+  }
+}
+
+export function loadAiDecisionLog() {
+  try {
+    const raw = localStorage.getItem(AI_LOG_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (err) {
+    console.error('Error reading AI decision log from localStorage:', err);
+    return [];
+  }
+}
+
+export function saveAiDecisionLog(entries) {
+  try {
+    localStorage.setItem(AI_LOG_STORAGE_KEY, JSON.stringify(entries));
+  } catch (err) {
+    console.error('Error saving AI decision log to localStorage:', err);
+  }
+}
 
 const normalizeText = (value) =>
   value

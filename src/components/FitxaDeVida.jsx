@@ -72,6 +72,7 @@ export default function FitxaDeVida({
   onSelectDevice,
   onTornar,
   onApplyResult,
+  onSaveDecision,
 }) {
   const specs = device?.specs || (device ? getDefaultSpecsForType(device.tipus) : {});
 
@@ -433,7 +434,12 @@ export default function FitxaDeVida({
       </div>
 
       {/* SECCIÓ SUGGERIMENT IA */}
-      <AiSuggestion key={device.id} device={device} tests={deviceTests} />
+      <AiSuggestion
+        key={device.id}
+        device={device}
+        tests={deviceTests}
+        onSaveDecision={onSaveDecision}
+      />
 
       {/* BOTÓ INFERIOR PER TORNAR */}
       <div className="flex items-center justify-center pt-2">

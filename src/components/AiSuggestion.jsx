@@ -1,33 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AI_DESTINATIONS,
   buildAiPrompt,
+  getDestinationBadgeClass,
   parseAiResponse,
   requestAiSuggestion,
 } from '../utils/aiSuggestion';
 
-const getDestinationBadgeClass = (destination) => {
-  switch (destination) {
-    case 'Reutilitzar':
-      return 'bg-primary-container/15 text-primary-container border-primary-container/40';
-    case 'Reparar':
-      return 'bg-secondary/15 text-secondary border-secondary/40';
-    case 'Aprofitar peces':
-      return 'bg-secondary-container/30 text-secondary-fixed border-secondary-container/60';
-    case 'Reciclar':
-      return 'bg-error-container/20 text-error border-error/40';
-    case 'Cal revisar-ho':
-    default:
-      return 'bg-surface-overlay text-on-surface-variant border-border-active';
-  }
-};
-
-export default function AiSuggestion({ device, tests = [] }) {
+export default function AiSuggestion({ device, tests = [], onSaveDecision }) {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [suggestion, setSuggestion] = useState(null);
   const [isManualOpen, setIsManualOpen] = useState(false);
   const [manualAnswer, setManualAnswer] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
+
+  const [selectedDestination, setSelectedDestination] = useState('');
+  const [changeNote, setChangeNote] = useState('');
+  const [decisionError, setDecisionError] = useState('');
+  const [savedDecision, setSavedDecision] = useState(null);
 
   const abortControllerRef = useRef(null);
   const promptTextareaRef = useRef(null);
@@ -56,6 +47,13 @@ export default function AiSuggestion({ device, tests = [] }) {
     }, 3000);
   };
 
+  const resetDecisionForm = () => {
+    setSelectedDestination('');
+    setChangeNote('');
+    setDecisionError('');
+    setSavedDecision(null);
+  };
+
   const handleRequestSuggestion = async () => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
@@ -67,6 +65,7 @@ export default function AiSuggestion({ device, tests = [] }) {
     setIsLoading(true);
     setErrorMessage('');
     setSuggestion(null);
+    resetDecisionForm();
 
     try {
       const { content, provider } = await requestAiSuggestion(prompt, controller.signal);
@@ -76,6 +75,7 @@ export default function AiSuggestion({ device, tests = [] }) {
       setSuggestion({
         ...parsed,
         provider,
+        mode: 'connectat',
       });
     } catch (err) {
       if (err?.name === 'AbortError' || controller.signal.aborted) return;
@@ -124,10 +124,68 @@ export default function AiSuggestion({ device, tests = [] }) {
   const handleReadManualAnswer = () => {
     const parsed = parseAiResponse(manualAnswer);
     setErrorMessage('');
+    resetDecisionForm();
     setSuggestion({
       ...parsed,
       provider: 'Mode manual',
+      mode: 'manual',
     });
+  };
+
+  const otherDestinations = useMemo(() => {
+    if (!suggestion) return [];
+    return AI_DESTINATIONS.filter((dest) => dest !== suggestion.destination);
+  }, [suggestion]);
+
+  const recordDecision = (decision, accepted, note) => {
+    if (!suggestion) return;
+    const entry = {
+      date: new Date().toISOString(),
+      deviceId: device?.id ?? '',
+      mode: suggestion.mode,
+      provider: suggestion.provider,
+      suggestion: suggestion.destination,
+      reason: suggestion.reason,
+      decision,
+      accepted,
+      note,
+    };
+
+    if (onSaveDecision) {
+      onSaveDecision(entry);
+    }
+
+    setDecisionError('');
+    setSavedDecision(entry);
+    setSelectedDestination('');
+    setChangeNote('');
+  };
+
+  const handleAcceptDecision = () => {
+    if (!suggestion) return;
+    recordDecision(suggestion.destination, true, '');
+  };
+
+  const handleChangeDecision = () => {
+    if (!suggestion) return;
+    const trimmedNote = changeNote.trim();
+
+    if (!selectedDestination && !trimmedNote) {
+      setDecisionError('Cal triar una destinació i explicar per què la canvieu.');
+      return;
+    }
+
+    if (!selectedDestination) {
+      setDecisionError('Cal triar una nova destinació a «Canvia a…».');
+      return;
+    }
+
+    if (!trimmedNote) {
+      setDecisionError('Cal indicar el motiu al camp «Per què el canvieu».');
+      return;
+    }
+
+    recordDecision(selectedDestination, false, trimmedNote);
   };
 
   return (
@@ -155,8 +213,8 @@ export default function AiSuggestion({ device, tests = [] }) {
       <div className="bg-surface-raised rounded-xl p-space-sm sm:p-space-md flex flex-col gap-3 border border-border-hairline shadow-sm">
         <p className="font-body-md text-xs text-text-muted">
           La IA només fa un suggeriment a partir de l&apos;ID, el tipus i les proves del banc
-          d&apos;aquest equip (mai dades personals). No modifica l&apos;estat ni la destinació:
-          la decisió final sempre la pren un tècnic.
+          d&apos;aquest equip (mai dades personals). La destinació només es desa quan el tècnic
+          accepta o canvia la proposta.
         </p>
 
         {/* Botons principals */}
@@ -277,6 +335,114 @@ export default function AiSuggestion({ device, tests = [] }) {
                 </pre>
               </div>
             )}
+
+            {/* Decisió humana */}
+            <div className="flex flex-col gap-2.5 border-t border-border-hairline pt-3 mt-1">
+              <span className="font-label-caps text-[10px] text-text-muted uppercase">
+                Decisió del tècnic
+              </span>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleAcceptDecision}
+                  className="px-3.5 py-2 rounded-lg font-headline-sm text-xs font-bold transition-all inline-flex items-center gap-1.5 bg-primary-container text-on-primary-container hover:brightness-105 active:scale-95 cursor-pointer shadow-md"
+                >
+                  <span className="material-symbols-outlined text-[16px]">
+                    check_circle
+                  </span>
+                  <span>Accepta</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                <div className="flex flex-col gap-1 sm:col-span-4">
+                  <label
+                    htmlFor="ai-change-destination"
+                    className="font-label-caps text-[10px] text-text-muted uppercase"
+                  >
+                    Canvia a…
+                  </label>
+                  <select
+                    id="ai-change-destination"
+                    value={selectedDestination}
+                    onChange={(e) => {
+                      setSelectedDestination(e.target.value);
+                      if (decisionError) setDecisionError('');
+                    }}
+                    className="bg-surface-raised text-on-surface font-body-md text-xs px-2.5 py-2 rounded-lg border border-border-hairline focus:outline-none focus:border-primary-container cursor-pointer"
+                  >
+                    <option value="">-- Tria destinació --</option>
+                    {otherDestinations.map((dest) => (
+                      <option key={dest} value={dest} className="bg-surface-raised text-on-surface">
+                        {dest}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex flex-col gap-1 sm:col-span-5">
+                  <label
+                    htmlFor="ai-change-note"
+                    className="font-label-caps text-[10px] text-text-muted uppercase"
+                  >
+                    Per què el canvieu
+                  </label>
+                  <input
+                    id="ai-change-note"
+                    type="text"
+                    value={changeNote}
+                    onChange={(e) => {
+                      setChangeNote(e.target.value);
+                      if (decisionError) setDecisionError('');
+                    }}
+                    placeholder="Motiu del canvi..."
+                    className="bg-surface-raised text-on-surface font-body-md text-xs px-2.5 py-2 rounded-lg border border-border-hairline placeholder-text-dim focus:outline-none focus:border-primary-container"
+                  />
+                </div>
+
+                <div className="sm:col-span-3">
+                  <button
+                    type="button"
+                    onClick={handleChangeDecision}
+                    className="w-full px-3 py-2 rounded-lg font-headline-sm text-xs font-bold transition-all inline-flex items-center justify-center gap-1.5 bg-surface-overlay text-text-primary hover:text-primary-container border border-border-active cursor-pointer active:scale-95"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">
+                      swap_horiz
+                    </span>
+                    <span>Canvia</span>
+                  </button>
+                </div>
+              </div>
+
+              {decisionError && (
+                <div
+                  role="alert"
+                  className="flex items-center gap-2 p-2.5 bg-error-container/20 border border-error/40 rounded-lg text-error font-body-md text-xs"
+                >
+                  <span className="material-symbols-outlined text-[16px] flex-shrink-0">
+                    error
+                  </span>
+                  <span>{decisionError}</span>
+                </div>
+              )}
+
+              {savedDecision && (
+                <div
+                  role="status"
+                  className="flex items-center gap-2 p-2.5 bg-primary-container/15 border border-primary-container/40 rounded-lg text-primary-container font-body-md text-xs"
+                >
+                  <span className="material-symbols-outlined text-[16px] flex-shrink-0">
+                    task_alt
+                  </span>
+                  <span>
+                    Decisió desada per a {savedDecision.deviceId}:{' '}
+                    <strong>{savedDecision.decision}</strong>{' '}
+                    ({savedDecision.accepted ? 'acceptada' : 'canviada'}).
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
