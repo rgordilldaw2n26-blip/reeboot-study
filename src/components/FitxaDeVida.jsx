@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import provesData from '../data/proves.json';
+import AiSuggestion from './AiSuggestion';
 
 const getDefaultSpecsForType = (tipus) => {
   switch (tipus) {
@@ -430,6 +431,9 @@ export default function FitxaDeVida({
           </div>
         )}
       </div>
+
+      {/* SECCIÓ SUGGERIMENT IA */}
+      <AiSuggestion key={device.id} device={device} tests={deviceTests} />
 
       {/* BOTÓ INFERIOR PER TORNAR */}
       <div className="flex items-center justify-center pt-2">
