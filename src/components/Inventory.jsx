@@ -1,7 +1,13 @@
 import { useState, useMemo, useEffect } from 'react';
 import { INITIAL_DEVICES, TIPUS_EQUIP, ESTATS_DISPONIBLES } from '../data/devices';
 import FitxaDeVida from './FitxaDeVida';
+import DecisionLog from './DecisionLog';
 import provesData from '../data/proves.json';
+import {
+  getDestinationBadgeClass,
+  loadAiDecisionLog,
+  saveAiDecisionLog,
+} from '../utils/aiSuggestion';
 
 const LOCAL_STORAGE_KEY = 'reeboot_inventory_devices';
 
@@ -96,6 +102,13 @@ export default function Inventory() {
     }
   }, [devices]);
 
+  // Registre de decisions IA (localStorage 'reboot-ai-log')
+  const [aiDecisionLog, setAiDecisionLog] = useState(() => loadAiDecisionLog());
+
+  useEffect(() => {
+    saveAiDecisionLog(aiDecisionLog);
+  }, [aiDecisionLog]);
+
   const [filterEstat, setFilterEstat] = useState('all');
   const [cerca, setCerca] = useState('');
   const [vistaTaula, setVistaTaula] = useState(false); // Toggle Targetes / Taula
@@ -169,6 +182,18 @@ export default function Inventory() {
     setDevices((prev) =>
       prev.map((equip) =>
         equip.id === id ? { ...equip, estat: nouEstat } : equip
+      )
+    );
+  };
+
+  // Desa la decisió humana de la IA i actualitza la destinació de l'equip
+  const handleSaveDecision = (entry) => {
+    setAiDecisionLog((prev) => [...prev, entry]);
+    setDevices((prev) =>
+      prev.map((equip) =>
+        equip.id === entry.deviceId
+          ? { ...equip, destination: entry.decision }
+          : equip
       )
     );
   };
@@ -299,6 +324,7 @@ export default function Inventory() {
             onSelectDevice={(id) => setSelectedDeviceId(id)}
             onTornar={() => setSelectedDeviceId(null)}
             onApplyResult={(nouEstat) => handleCanviEstat(selectedDevice.id, nouEstat)}
+            onSaveDecision={handleSaveDecision}
           />
         ) : (
           <div className="flex flex-col w-full">
@@ -636,6 +662,7 @@ export default function Inventory() {
                         <th className="p-3 font-label-caps text-label-caps text-text-muted">IDENTIFICADOR</th>
                         <th className="p-3 font-label-caps text-label-caps text-text-muted">TIPUS</th>
                         <th className="p-3 font-label-caps text-label-caps text-text-muted">ESTAT (CANVIAR)</th>
+                        <th className="p-3 font-label-caps text-label-caps text-text-muted">DESTINACIÓ</th>
                         <th className="p-3 font-label-caps text-label-caps text-text-muted text-right">ACCIONS</th>
                       </tr>
                     </thead>
@@ -683,6 +710,19 @@ export default function Inventory() {
                                 </option>
                               ))}
                             </select>
+                          </td>
+                          <td className="p-3">
+                            {equip.destination ? (
+                              <span
+                                className={`inline-flex items-center border px-2.5 py-0.5 rounded-full font-label-caps text-[10px] whitespace-nowrap ${getDestinationBadgeClass(
+                                  equip.destination
+                                )}`}
+                              >
+                                {equip.destination}
+                              </span>
+                            ) : (
+                              <span className="font-mono-data-sm text-xs text-text-dim">—</span>
+                            )}
                           </td>
                           <td className="p-3 text-right">
                             <button
@@ -865,6 +905,9 @@ export default function Inventory() {
               </div>
             )}
           </div>
+
+          {/* REGISTRE DE DECISIONS IA */}
+          <DecisionLog entries={aiDecisionLog} />
 
           {/* PROVES D'EQUIPS QUE NO SÓN A L'INVENTARI */}
           {provesSenseEquip.length > 0 && (
