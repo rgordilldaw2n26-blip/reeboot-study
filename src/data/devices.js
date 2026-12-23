@@ -1,4 +1,14 @@
 export const INITIAL_DEVICES = [
+  { id: 'T-01', tipus: 'Portàtil', model: 'Cas de prova C1', estat: 'En prova' },
+  { id: 'T-02', tipus: 'Tauleta', model: 'Cas de prova C2', estat: 'En prova' },
+  { id: 'T-03', tipus: 'Mòbil', model: 'Cas de prova C3', estat: 'En prova' },
+  { id: 'T-04', tipus: 'Ordinador de sobretaula', model: 'Cas de prova C4', estat: 'En prova' },
+  { id: 'T-05', tipus: 'Portàtil', model: 'Cas de prova C5', estat: 'En prova' },
+  { id: 'T-06', tipus: 'Tauleta', model: 'Cas de prova C6', estat: 'En prova' },
+  { id: 'T-07', tipus: 'Mòbil', model: 'Cas de prova C7', estat: 'En prova' },
+  { id: 'T-08', tipus: 'Mòbil', model: 'Cas de prova C8', estat: 'En prova' },
+  { id: 'T-09', tipus: 'Portàtil', model: 'Cas de prova C9', estat: 'En prova' },
+  { id: 'T-10', tipus: 'Tauleta', model: 'Cas de prova C10', estat: 'En prova' },
   {
     id: 'RB-A',
     tipus: 'Portàtil',
@@ -41,6 +51,7 @@ export const TIPUS_EQUIP = [
   'Portàtil',
   'Ordinador de sobretaula',
   'Servidor',
+  'Mòbil',
   'Tauleta',
   'Monitor',
 ];
